@@ -30,12 +30,31 @@
       </div>
 
       <div class="section">
-        <h2>启动浏览器</h2>
-        <div class="button-group">
-          <button id="start-chromium-btn" disabled>启动 Chromium</button>
-          <button id="start-chrome-btn" disabled>启动 Chrome</button>
+        <h2>选择浏览器</h2>
+        <div class="browser-select">
+          <label>
+            <input type="radio" name="browser" value="chromium" checked />
+            Chromium
+          </label>
+          <label>
+            <input type="radio" name="browser" value="chrome" />
+            Chrome (用户安装)
+          </label>
         </div>
+      </div>
+
+      <div class="section">
+        <h2>打开网址</h2>
+        <div class="row">
+          <input type="text" id="url-input" placeholder="输入网址，例如: https://www.amazon.com" />
+          <button id="navigate-btn">打开</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>浏览器控制</h2>
         <div class="button-group">
+          <button id="start-chromium-btn" disabled>启动浏览器</button>
           <button id="close-browser-btn" disabled>关闭浏览器</button>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, dialog } from 'electron';
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
+import { BrowserManager, BrowserChannel } from './browser-manager';
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started) {
@@ -9,6 +10,8 @@ if (started) {
 
 // This is the default data directory
 let currentDataDir: string = '';
+let browserManager: BrowserManager | null = null;
+let currentChannel: BrowserChannel = 'chromium';
 
 const createWindow = () => {
   // Create the browser window.
@@ -53,23 +56,72 @@ ipcMain.handle('get-data-dir', () => {
 });
 
 // IPC: 初始化浏览器
-ipcMain.handle('init-browser', async () => {
-  return { success: true, message: '浏览器功能暂时禁用' };
+ipcMain.handle('init-browser', async (_, channel: BrowserChannel) => {
+  if (!currentDataDir) {
+    throw new Error('请先选择数据目录');
+  }
+
+  currentChannel = channel;
+  browserManager = new BrowserManager({
+    channel,
+    dataDir: currentDataDir,
+  });
+
+  await browserManager.launch();
+
+  return { success: true };
 });
 
 // IPC: 关闭浏览器
 ipcMain.handle('close-browser', async () => {
+  if (browserManager) {
+    await browserManager.close();
+    browserManager = null;
+  }
+  return { success: true };
+});
+
+// IPC: 导航到指定 URL
+ipcMain.handle('navigate', async (_, url: string) => {
+  if (!currentDataDir) {
+    throw new Error('请先选择数据目录');
+  }
+
+  if (!browserManager) {
+    browserManager = new BrowserManager({
+      channel: currentChannel,
+      dataDir: currentDataDir,
+    });
+  }
+
+  const result = await browserManager.navigate(url);
+  return result;
+});
+
+// IPC: 设置浏览器渠道
+ipcMain.handle('set-channel', async (_, channel: BrowserChannel) => {
+  currentChannel = channel;
   return { success: true };
 });
 
 // IPC: 检查浏览器是否可用
-ipcMain.handle('check-browser', async () => {
-  return { available: true };
+ipcMain.handle('check-browser', async (_, channel: BrowserChannel) => {
+  const available = await BrowserManager.checkBrowserAvailable(channel);
+  return { channel, available };
 });
 
 // IPC: 获取浏览器版本信息
 ipcMain.handle('get-browser-version', async () => {
-  return { chromium: true, chrome: true };
+  try {
+    const chromiumAvailable = await BrowserManager.checkBrowserAvailable('chromium');
+    const chromeAvailable = await BrowserManager.checkBrowserAvailable('chrome');
+    return {
+      chromium: chromiumAvailable,
+      chrome: chromeAvailable,
+    };
+  } catch (error) {
+    return { chromium: false, chrome: false, error: String(error) };
+  }
 });
 
 // This method will be called when Electron has finished
