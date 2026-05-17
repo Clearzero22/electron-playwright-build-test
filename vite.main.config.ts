@@ -3,11 +3,13 @@ import { defineConfig } from 'vite';
 // https://vitejs.dev/config
 export default defineConfig({
   build: {
+    commonjsOptions: {
+      include: [/node_modules/],
+    },
     rollupOptions: {
       external: [
-        'chromium-bidi',
-        /chromium-bidi/,
-        /playwright-core/,
+        'electron',
+        'electron-squirrel-startup',
       ],
     },
   },
