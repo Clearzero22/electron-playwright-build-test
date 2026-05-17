@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx playwright *)",
+      "Bash(dir __TRACKED_VAR__/.cache/ms-playwright/)",
+      "Bash(dir \"C:\\\\Users\\\\Administrator\\\\.cache\\\\ms-playwright\\\\\" 2>/dev/null || echo \"No playwright browser cache found\")",
+      "Bash(git add *)"
+    ]
+  }
+}
