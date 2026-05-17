@@ -1,4 +1,4 @@
-import { chromium, firefox, webkit, Browser, type BrowserContext } from 'playwright';
+import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import path from 'node:path';
 import fs from 'node:fs';
 
@@ -18,8 +18,8 @@ export interface NavigateResult {
 
 export class BrowserManager {
   private browser: Browser | null = null;
-  private context: BrowserContext | null = null;
   private config: PlaywrightConfig;
+  private userDataDir: string = '';
 
   constructor(config: PlaywrightConfig) {
     this.config = config;
@@ -38,43 +38,65 @@ export class BrowserManager {
       return this.browser;
     }
 
-    const userDataDir = this.getUserDataDir();
+    this.userDataDir = this.getUserDataDir();
 
-    // 使用 launchPersistentContext 替代 launch + user-data-dir
-    this.context = await chromium.launchPersistentContext(userDataDir, {
+    // 关键 Chrome Flag
+    const args = [
+      '--disable-blink-features=AutomationControlled',
+      '--no-sandbox',
+      '--disable-dev-shm-usage',
+      '--disable-extensions',
+      '--start-maximized',
+      '--disable-infobars',
+      '--disable-web-security',
+      '--disable-popup-blocking',
+      '--ignore-certificate-errors',
+    ];
+
+    // 使用 launchPersistentContext（Playwright 新版本要求）
+    const context = await chromium.launchPersistentContext(this.userDataDir, {
       channel: this.config.channel as 'chromium' | 'chrome',
       headless: false,
-      args: [
-        '--disable-dev-shm-usage',
-        '--no-sandbox',
-      ],
+      args,
+      ignoreDefaultArgs: ['--enable-automation'],
     });
 
-    this.browser = this.context.browser();
-    console.log(`启动浏览器: ${this.config.channel}, 数据目录: ${userDataDir}`);
+    this.browser = context.browser();
+    console.log(`启动浏览器: ${this.config.channel}, 数据目录: ${this.userDataDir}`);
     return this.browser;
   }
 
-  async close(): Promise<void> {
-    if (this.context) {
-      await this.context.close();
-      this.context = null;
+  async createContext(): Promise<BrowserContext> {
+    const browser = await this.launch();
+    const contexts = browser.contexts();
+    if (contexts.length > 0) {
+      return contexts[0];
     }
-    if (this.browser) {
-      await this.browser.close();
-      this.browser = null;
-    }
+    throw new Error('无法获取浏览器上下文');
   }
 
   async navigate(url: string): Promise<NavigateResult> {
     try {
-      const browser = await this.launch();
-      const pages = browser.contexts()[0]?.pages() || [];
-      const page = pages.length > 0 ? pages[0] : await browser.contexts()[0]?.newPage();
+      const context = await this.createContext();
 
-      if (!page) {
-        throw new Error('无法创建新页面');
-      }
+      // 注入反检测脚本
+      await context.addInitScript(() => {
+        Object.defineProperty(navigator, 'webdriver', {
+          get: () => undefined,
+        });
+        (window as any).chrome = { runtime: {} };
+        Object.defineProperty(navigator, 'plugins', {
+          get: () => [1, 2, 3, 4, 5],
+        });
+        Object.defineProperty(navigator, 'languages', {
+          get: () => ['zh-CN', 'zh', 'en', 'en-US'],
+        });
+        (window as any).cdc_adoQpoasnfa76pfcZLmcfl_Array = undefined;
+        (window as any).cdc_adoQpoasnfa76pfcZLmcfl_Promise = undefined;
+        (window as any).cdc_adoQpoasnfa76pfcZLmcfl_Symbol = undefined;
+      });
+
+      const page: Page = await context.newPage();
 
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
 
@@ -93,6 +115,13 @@ export class BrowserManager {
         success: false,
         error: String(error),
       };
+    }
+  }
+
+  async close(): Promise<void> {
+    if (this.browser) {
+      await this.browser.close();
+      this.browser = null;
     }
   }
 
