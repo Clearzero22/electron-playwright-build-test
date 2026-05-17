@@ -38,6 +38,9 @@
     "vite": "^5.4.21"
   },
   "dependencies": {
-    "electron-squirrel-startup": "^1.0.1"
+    "@anthropic-ai/tokenizer": "^0.0.4",
+    "chromium-bidi": "^16.0.1",
+    "electron-squirrel-startup": "^1.0.1",
+    "playwright": "^1.60.0"
   }
 }

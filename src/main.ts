@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog } from 'electron';
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
 
@@ -6,6 +6,9 @@ import started from 'electron-squirrel-startup';
 if (started) {
   app.quit();
 }
+
+// This is the default data directory
+let currentDataDir: string = '';
 
 const createWindow = () => {
   // Create the browser window.
@@ -29,6 +32,45 @@ const createWindow = () => {
   // Open the DevTools.
   mainWindow.webContents.openDevTools();
 };
+
+// IPC: 选择数据目录
+ipcMain.handle('select-data-dir', async () => {
+  const result = await dialog.showOpenDialog({
+    properties: ['openDirectory'],
+    title: '选择 Playwright 数据目录',
+  });
+
+  if (!result.canceled && result.filePaths.length > 0) {
+    currentDataDir = result.filePaths[0];
+    return currentDataDir;
+  }
+  return null;
+});
+
+// IPC: 获取当前数据目录
+ipcMain.handle('get-data-dir', () => {
+  return currentDataDir;
+});
+
+// IPC: 初始化浏览器
+ipcMain.handle('init-browser', async () => {
+  return { success: true, message: '浏览器功能暂时禁用' };
+});
+
+// IPC: 关闭浏览器
+ipcMain.handle('close-browser', async () => {
+  return { success: true };
+});
+
+// IPC: 检查浏览器是否可用
+ipcMain.handle('check-browser', async () => {
+  return { available: true };
+});
+
+// IPC: 获取浏览器版本信息
+ipcMain.handle('get-browser-version', async () => {
+  return { chromium: true, chrome: true };
+});
 
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
